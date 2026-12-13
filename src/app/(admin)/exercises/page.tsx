@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { ImageUpload } from "@/components/ImageUpload";
 import { supabase } from "@/lib/supabase";
 
 type Exercise = {
@@ -105,6 +106,7 @@ export default function ExercisesPage() {
             </select>
             <input className={input} placeholder="https://… or key" value={form.image} onChange={(e) => set("image", e.target.value)} />
           </div>
+          <ImageUpload folder="exercises" onUploaded={(url) => set("image", url)} />
         </div>
         <textarea className={`${input} sm:col-span-2`} rows={2} maxLength={500} placeholder="Description" value={form.description} onChange={(e) => set("description", e.target.value)} />
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(e) => set("active", e.target.checked)} /> Visible in the app</label>

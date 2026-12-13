@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 
-import { FOODS, getFood } from "@/lib/foods";
+import { ImageUpload } from "@/components/ImageUpload";
 import { supabase } from "@/lib/supabase";
+
+type Food = { id: string; name: string; serving: string; calories: number; protein: number; carbs: number; fat: number };
 
 type Item = { foodId: string; servings: number };
 type Plan = { id: string; name: string; type: string; goals: string[]; items: Item[]; image: string | null; active: boolean; sort: number };
@@ -17,16 +19,16 @@ const GOALS = [
 // Photos bundled inside the app. Plans with a photo show as featured cards. Or paste an https URL.
 const BUNDLED_IMAGES = ["meal-greek-salad", "meal-veg-salad", "fav-meal", "macro-protein", "macro-carbs", "macro-fat"];
 
-const EMPTY = { id: "", name: "", type: "lunch", goals: ["maintain"] as string[], items: [{ foodId: FOODS[0].id, servings: 1 }] as Item[], image: "", active: true, sort: 0 };
+const EMPTY = { id: "", name: "", type: "lunch", goals: ["maintain"] as string[], items: [] as Item[], image: "", active: true, sort: 0 };
 type Form = typeof EMPTY;
 
 const slug = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 const input = "w-full rounded-xl border border-line bg-background px-3 py-2 text-sm outline-none focus:border-forest";
 
-function totals(items: Item[]) {
+function totals(items: Item[], foods: Food[]) {
   let kcal = 0, p = 0, c = 0, f = 0;
   for (const it of items) {
-    const food = getFood(it.foodId);
+    const food = foods.find((x) => x.id === it.foodId);
     if (!food) continue;
     kcal += food.calories * it.servings; p += food.protein * it.servings; c += food.carbs * it.servings; f += food.fat * it.servings;
   }
@@ -40,6 +42,12 @@ export default function MealPlansPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
+  const [foods, setFoods] = useState<Food[]>([]);
+
+  useEffect(() => {
+    supabase.from("foods").select("id, name, serving, calories, protein, carbs, fat").eq("active", true).order("name").limit(1000)
+      .then(({ data }) => setFoods((data ?? []) as Food[]));
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -88,12 +96,12 @@ export default function MealPlansPage() {
     if (error) setError(error.message); else setReload((n) => n + 1);
   };
 
-  const t = totals(form.items);
+  const t = totals(form.items, foods);
 
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Meal plans</h1>
-      <p className="text-sm text-muted">Foods come from the list built into the app. Changes reach users the next time they open the app.</p>
+      <p className="text-sm text-muted">Foods come from the Foods page. Changes reach users the next time they open the app.</p>
       {error ? <p className="text-danger">{error}</p> : null}
 
       <form onSubmit={save} className="grid max-w-3xl gap-3 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-2">
@@ -114,13 +122,13 @@ export default function MealPlansPage() {
           {form.items.map((it, i) => (
             <div key={i} className="flex gap-2">
               <select className={input} value={it.foodId} onChange={(e) => setItem(i, { foodId: e.target.value })}>
-                {FOODS.map((f) => <option key={f.id} value={f.id}>{f.name} — {f.serving} ({f.calories} kcal)</option>)}
+                {foods.map((f) => <option key={f.id} value={f.id}>{f.name} — {f.serving} ({f.calories} kcal)</option>)}
               </select>
               <input className={`${input} w-24`} type="number" min={0.5} max={20} step={0.5} value={it.servings} onChange={(e) => setItem(i, { servings: Number(e.target.value) })} />
               <button type="button" onClick={() => set("items", form.items.filter((_, n) => n !== i))} className="px-2 text-danger" aria-label="Remove">✕</button>
             </div>
           ))}
-          <button type="button" onClick={() => set("items", [...form.items, { foodId: FOODS[0].id, servings: 1 }])} className="text-sm font-semibold hover:underline">+ Add food</button>
+          <button type="button" onClick={() => foods[0] && set("items", [...form.items, { foodId: foods[0].id, servings: 1 }])} className="text-sm font-semibold hover:underline">+ Add food</button>
           <div className="text-sm text-muted">Total: <b className="text-forest">{t.kcal} kcal</b> · {t.p}P · {t.c}C · {t.f}F</div>
         </div>
 
@@ -132,6 +140,7 @@ export default function MealPlansPage() {
             </select>
             <input className={input} placeholder="https://… or key" value={form.image} onChange={(e) => set("image", e.target.value)} />
           </div>
+          <ImageUpload folder="meal-plans" onUploaded={(url) => set("image", url)} />
         </div>
         <label className="space-y-1 text-xs text-muted">Sort order<input className={input} type="number" value={form.sort} onChange={(e) => set("sort", Number(e.target.value))} /></label>
         <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" checked={form.active} onChange={(e) => set("active", e.target.checked)} /> Visible in the app</label>
@@ -154,7 +163,7 @@ export default function MealPlansPage() {
                   <div className="font-mono text-xs font-normal text-muted">{pl.id}</div></td>
                 <td className="px-4 py-3 capitalize">{pl.type}</td>
                 <td className="px-4 py-3">{pl.goals.join(", ")}</td>
-                <td className="px-4 py-3">{totals(pl.items).kcal}</td>
+                <td className="px-4 py-3">{totals(pl.items, foods).kcal}</td>
                 <td className="px-4 py-3">{pl.active ? "Visible" : <span className="text-muted">Hidden</span>}</td>
                 <td className="space-x-3 whitespace-nowrap px-4 py-3 text-right text-xs font-semibold">
                   <button onClick={() => edit(pl)} className="hover:underline">Edit</button>

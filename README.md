@@ -5,7 +5,9 @@ Admin dashboard for BestLife (Next.js + Tailwind + Supabase).
 ## What it shows
 - **Overview:** total users, signups (today / 7d / 30d), active users (24h / 7d), onboarding completion, banned users, usage totals, signups chart, top exercises.
 - **Users:** searchable, paged list (name, email, phone, goal, joined, last seen) with Ban / Unban.
-- **Audit log:** every admin action.
+- **Exercises, Meal plans, Foods:** add, edit, hide or delete the catalogue the app uses (with photo upload).
+- **Support** inbox with replies, **Announcements** shown in the app, **Audit log** of every admin action.
+- Public **/privacy** and **/terms** pages (drafts — have them reviewed before launch).
 
 ## Run
 ```bash
