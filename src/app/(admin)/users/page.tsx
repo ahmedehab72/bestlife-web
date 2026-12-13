@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { supabase } from "@/lib/supabase";
@@ -73,7 +74,7 @@ export default function UsersPage() {
             {rows.map((u) => (
               <tr key={u.id} className="border-b border-line last:border-0">
                 <td className="px-4 py-3 font-medium">
-                  {u.name || "—"} {u.banned ? <span className="ml-1 rounded-full bg-danger/10 px-2 py-0.5 text-xs text-danger">banned</span> : null}
+                  <Link href={`/users/${u.id}`} className="hover:underline">{u.name || "—"}</Link> {u.banned ? <span className="ml-1 rounded-full bg-danger/10 px-2 py-0.5 text-xs text-danger">banned</span> : null}
                 </td>
                 <td className="px-4 py-3">{u.email ?? "—"}</td>
                 <td className="px-4 py-3">{u.phone ?? "—"}</td>
