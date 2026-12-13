@@ -19,3 +19,8 @@ npm run dev                     # http://localhost:3000
 - Access is enforced in the database: the page only opens for users listed in `public.admins`, and every number comes from `admin_*` SQL functions that refuse non-admins (see the `bestlife-backend` repo).
 - Admins see totals and the user list, not users' individual logs.
 - Add an admin by running `make-admin.sql` from the backend repo.
+
+## Deploy (Vercel)
+Add these environment variables in Project Settings → Environment Variables (all environments), then redeploy:
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_KEY` (the publishable key, never the service-role key)

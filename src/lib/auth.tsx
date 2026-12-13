@@ -3,7 +3,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-import { supabase } from "./supabase";
+import { supabase, supabaseConfigured } from "./supabase";
 
 type AuthState = {
   loading: boolean;
@@ -34,6 +34,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!supabaseConfigured) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLoading(false);
+      return;
+    }
     supabase.auth.getSession().then(({ data }) => void check(data.session));
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
       // Hop out of the callback before calling Supabase again.

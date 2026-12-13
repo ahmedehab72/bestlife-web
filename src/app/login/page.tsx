@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useAuth } from "@/lib/auth";
+import { supabaseConfigured } from "@/lib/supabase";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -49,6 +50,9 @@ export default function LoginPage() {
             className="w-full rounded-xl border border-line bg-background px-3 py-2 outline-none focus:border-forest"
           />
         </label>
+        {!supabaseConfigured ? (
+          <p className="text-sm text-danger">Server not configured: set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_KEY, then redeploy.</p>
+        ) : null}
         {error ? <p className="text-sm text-danger">{error}</p> : null}
         {denied ? <p className="text-sm text-danger">This account is not an admin.</p> : null}
         <button
