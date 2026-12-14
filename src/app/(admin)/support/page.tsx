@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { Pagination } from "@/components/Pagination";
 import { supabase } from "@/lib/supabase";
 
 type Msg = {
@@ -9,22 +10,27 @@ type Msg = {
   status: string; reply: string | null; created_at: string;
 };
 
+const SIZE = 10;
+
 export default function SupportPage() {
   const [filter, setFilter] = useState<"open" | "resolved" | "all">("open");
   const [rows, setRows] = useState<Msg[]>([]);
   const [replies, setReplies] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [page, setPage] = useState(0);
+  const [loaded, setLoaded] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    supabase.rpc("admin_support_list", { status_filter: filter, page_size: 50, page_offset: 0 }).then(({ data, error }) => {
+    supabase.rpc("admin_support_list", { status_filter: filter, page_size: SIZE + 1, page_offset: page * SIZE }).then(({ data, error }) => {
       if (cancelled) return;
+      setLoaded(`${filter}|${page}|${reload}`);
       if (error) setError(error.message);
       else { setError(null); setRows((data ?? []) as Msg[]); }
     });
     return () => { cancelled = true; };
-  }, [filter, reload]);
+  }, [filter, page, reload]);
 
   const reply = async (m: Msg) => {
     const text = (replies[m.id] ?? "").trim();
@@ -41,7 +47,7 @@ export default function SupportPage() {
         <h1 className="text-2xl font-bold">Support</h1>
         <div className="flex gap-2 text-sm">
           {(["open", "resolved", "all"] as const).map((f) => (
-            <button key={f} onClick={() => setFilter(f)}
+            <button key={f} onClick={() => { setFilter(f); setPage(0); }}
               className={`rounded-full px-4 py-1.5 capitalize ${filter === f ? "bg-forest text-surface" : "border border-line bg-surface"}`}>{f}</button>
           ))}
         </div>
@@ -49,7 +55,7 @@ export default function SupportPage() {
       {error ? <p className="text-danger">{error}</p> : null}
 
       <ul className="max-w-2xl space-y-4">
-        {rows.map((m) => (
+        {rows.slice(0, SIZE).map((m) => (
           <li key={m.id} className="space-y-2 rounded-2xl border border-line bg-surface p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -68,8 +74,9 @@ export default function SupportPage() {
             </div>
           </li>
         ))}
-        {rows.length === 0 ? <li className="text-sm text-muted">Nothing here.</li> : null}
+        {loaded !== `${filter}|${page}|${reload}` && rows.length === 0 ? <li className="text-sm text-muted">Loading…</li> : rows.length === 0 ? <li className="text-sm text-muted">Nothing here.</li> : null}
       </ul>
+      <Pagination page={page} count={Math.min(rows.length, SIZE)} hasMore={rows.length > SIZE} loading={loaded !== `${filter}|${page}|${reload}`} onPage={setPage} />
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { Pagination } from "@/components/Pagination";
 import { supabase } from "@/lib/supabase";
 
 type UserRow = {
@@ -10,7 +11,7 @@ type UserRow = {
   onboarding_done: boolean; banned: boolean; created_at: string; last_seen_at: string | null; total_count: number;
 };
 
-const PAGE = 25;
+const PAGE = 10;
 const date = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "—");
 
 export default function UsersPage() {
@@ -39,7 +40,6 @@ export default function UsersPage() {
   }, [key, query, page]);
 
   const total = rows[0]?.total_count ?? 0;
-  const pages = Math.max(1, Math.ceil(Number(total) / PAGE));
 
   const toggleBan = async (u: UserRow) => {
     const verb = u.banned ? "Unban" : "Ban";
@@ -89,6 +89,9 @@ export default function UsersPage() {
                 </td>
               </tr>
             ))}
+            {loading && rows.length === 0 ? (
+              <tr><td colSpan={8} className="px-4 py-10 text-center text-muted">Loading…</td></tr>
+            ) : null}
             {!loading && rows.length === 0 ? (
               <tr><td colSpan={8} className="px-4 py-10 text-center text-muted">No users found.</td></tr>
             ) : null}
@@ -96,13 +99,7 @@ export default function UsersPage() {
         </table>
       </div>
 
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-muted">Page {page + 1} of {pages}</span>
-        <div className="flex gap-2">
-          <button disabled={page === 0 || loading} onClick={() => setPage((p) => p - 1)} className="rounded-full border border-line bg-surface px-4 py-1.5 disabled:opacity-40">Previous</button>
-          <button disabled={page + 1 >= pages || loading} onClick={() => setPage((p) => p + 1)} className="rounded-full border border-line bg-surface px-4 py-1.5 disabled:opacity-40">Next</button>
-        </div>
-      </div>
+      <Pagination page={page} count={rows.length} total={Number(total)} loading={loading} onPage={setPage} />
     </div>
   );
 }

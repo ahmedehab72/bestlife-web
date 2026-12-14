@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth";
 const NAV = [
   { href: "/", label: "Overview" },
   { href: "/users", label: "Users" },
+  { href: "/moves", label: "Moves" },
   { href: "/exercises", label: "Exercises" },
   { href: "/meal-plans", label: "Meal plans" },
   { href: "/foods", label: "Foods" },

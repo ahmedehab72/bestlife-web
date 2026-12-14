@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 
 import { ImageUpload } from "@/components/ImageUpload";
+import { Modal } from "@/components/Modal";
+import { Pagination, usePaged } from "@/components/Pagination";
 import { supabase } from "@/lib/supabase";
 
 type Food = { id: string; name: string; serving: string; calories: number; protein: number; carbs: number; fat: number };
@@ -39,6 +41,9 @@ export default function MealPlansPage() {
   const [rows, setRows] = useState<Plan[]>([]);
   const [form, setForm] = useState<Form>(EMPTY);
   const [editing, setEditing] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [formError, setFormError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
@@ -53,6 +58,7 @@ export default function MealPlansPage() {
     let cancelled = false;
     supabase.from("meal_plans").select("*").order("sort").order("name").limit(500).then(({ data, error }) => {
       if (cancelled) return;
+      setLoading(false);
       if (error) setError(error.message); else setRows((data ?? []) as Plan[]);
     });
     return () => { cancelled = true; };
@@ -62,17 +68,19 @@ export default function MealPlansPage() {
   const setItem = (i: number, patch: Partial<Item>) => set("items", form.items.map((it, n) => (n === i ? { ...it, ...patch } : it)));
   const toggleGoal = (g: string) => set("goals", form.goals.includes(g) ? form.goals.filter((x) => x !== g) : [...form.goals, g]);
 
+  const add = () => { setEditing(null); setForm(EMPTY); setFormError(null); setOpen(true); };
   const edit = (pl: Plan) => {
     setEditing(pl.id);
     setForm({ ...pl, image: pl.image ?? "" });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setFormError(null);
+    setOpen(true);
   };
-  const reset = () => { setEditing(null); setForm(EMPTY); };
+  const close = () => { setOpen(false); setEditing(null); setForm(EMPTY); setFormError(null); };
 
   const save = async (ev: React.FormEvent) => {
     ev.preventDefault();
-    if (form.items.length === 0) return setError("Add at least one food.");
-    if (form.goals.length === 0) return setError("Pick at least one goal.");
+    if (form.items.length === 0) return setFormError("Add at least one food.");
+    if (form.goals.length === 0) return setFormError("Pick at least one goal.");
     setBusy(true);
     const payload = {
       name: form.name.trim(), type: form.type, goals: form.goals, items: form.items.map((i) => ({ foodId: i.foodId, servings: Number(i.servings) })),
@@ -82,8 +90,8 @@ export default function MealPlansPage() {
       ? await supabase.from("meal_plans").update(payload).eq("id", editing)
       : await supabase.from("meal_plans").insert({ id: form.id || slug(form.name), ...payload });
     setBusy(false);
-    if (res.error) return setError(res.error.message);
-    setError(null); reset(); setReload((n) => n + 1);
+    if (res.error) return setFormError(res.error.message);
+    setError(null); close(); setReload((n) => n + 1);
   };
 
   const toggle = async (pl: Plan) => {
@@ -97,15 +105,21 @@ export default function MealPlansPage() {
   };
 
   const t = totals(form.items, foods);
+  const paged = usePaged(rows);
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Meal plans</h1>
-      <p className="text-sm text-muted">Foods come from the Foods page. Changes reach users the next time they open the app.</p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold">Meal plans</h1>
+          <p className="text-sm text-muted">Foods come from the Foods page. Changes reach users the next time they open the app.</p>
+        </div>
+        <button onClick={add} className="rounded-full bg-forest px-5 py-2 text-sm font-semibold text-surface">Add meal plan</button>
+      </div>
       {error ? <p className="text-danger">{error}</p> : null}
 
-      <form onSubmit={save} className="grid max-w-3xl gap-3 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-2">
-        <h2 className="font-semibold sm:col-span-2">{editing ? `Edit: ${editing}` : "Add meal plan"}</h2>
+      {open ? <Modal wide title={editing ? `Edit meal plan: ${editing}` : "Add meal plan"} onClose={close}>
+      <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
         <input className={`${input} sm:col-span-2`} required placeholder="Name" maxLength={120} value={form.name} onChange={(e) => set("name", e.target.value)} />
         {!editing ? <input className={input} placeholder={`ID (auto: ${slug(form.name) || "…"})`} value={form.id} onChange={(e) => set("id", slug(e.target.value))} /> : null}
         <select className={input} value={form.type} onChange={(e) => set("type", e.target.value)}>{TYPES.map((c) => <option key={c}>{c}</option>)}</select>
@@ -144,11 +158,13 @@ export default function MealPlansPage() {
         </div>
         <label className="space-y-1 text-xs text-muted">Sort order<input className={input} type="number" value={form.sort} onChange={(e) => set("sort", Number(e.target.value))} /></label>
         <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" checked={form.active} onChange={(e) => set("active", e.target.checked)} /> Visible in the app</label>
+        {formError ? <p className="text-sm text-danger sm:col-span-2">{formError}</p> : null}
         <div className="flex gap-2 sm:col-span-2">
           <button disabled={busy} className="rounded-full bg-forest px-5 py-2 text-sm font-semibold text-surface disabled:opacity-50">{busy ? "Saving…" : editing ? "Save changes" : "Add plan"}</button>
-          {editing ? <button type="button" onClick={reset} className="rounded-full border border-line px-5 py-2 text-sm">Cancel</button> : null}
+          <button type="button" onClick={close} className="rounded-full border border-line px-5 py-2 text-sm">Cancel</button>
         </div>
       </form>
+      </Modal> : null}
 
       <h2 className="font-semibold">All plans ({rows.length})</h2>
       <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
@@ -157,7 +173,7 @@ export default function MealPlansPage() {
             <tr>{["Name", "Meal", "Goals", "kcal", "Status", ""].map((h) => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}</tr>
           </thead>
           <tbody>
-            {rows.map((pl) => (
+            {paged.items.map((pl) => (
               <tr key={pl.id} className="border-b border-line last:border-0">
                 <td className="px-4 py-3 font-medium">{pl.name}{pl.image ? <span className="ml-2 rounded-full bg-pink-soft px-2 py-0.5 text-xs font-normal">featured</span> : null}
                   <div className="font-mono text-xs font-normal text-muted">{pl.id}</div></td>
@@ -172,10 +188,11 @@ export default function MealPlansPage() {
                 </td>
               </tr>
             ))}
-            {rows.length === 0 ? <tr><td colSpan={6} className="px-4 py-10 text-center text-muted">No meal plans yet.</td></tr> : null}
+            {loading ? <tr><td colSpan={6} className="px-4 py-10 text-center text-muted">Loading…</td></tr> : rows.length === 0 ? <tr><td colSpan={6} className="px-4 py-10 text-center text-muted">No meal plans yet.</td></tr> : null}
           </tbody>
         </table>
       </div>
+      <Pagination {...paged.props} />
     </div>
   );
 }
