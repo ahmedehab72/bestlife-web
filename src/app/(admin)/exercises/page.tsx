@@ -7,7 +7,11 @@ import { Modal } from "@/components/Modal";
 import { Pagination, usePaged } from "@/components/Pagination";
 import { supabase } from "@/lib/supabase";
 
-type PlanMove = { move_id: string; seconds: number; rest: number };
+type PlanMove = {
+  move_id: string; seconds: number; rest: number;
+  /** Strength workouts: sets x reps ("sec" = timed hold) and the part of the muscle trained. */
+  sets?: number; reps_min?: number; reps_max?: number; unit?: "reps" | "sec"; focus?: string;
+};
 type MoveOpt = { id: string; name: string; category: string };
 type Exercise = {
   id: string; name: string; category: string; muscle: string | null; level: string; duration_min: number; kcal: number;
@@ -29,6 +33,15 @@ const EMPTY = {
 };
 type Form = typeof EMPTY;
 
+const num = (v: unknown, min: number, fallback: number) => Math.max(min, Math.round(Number(v)) || fallback);
+/** Keeps only what the app understands; strength fields are saved only when the move has sets. */
+const cleanMove = (m: PlanMove): PlanMove => {
+  const base = { move_id: m.move_id, seconds: num(m.seconds, 1, 1), rest: num(m.rest, 0, 0) };
+  if (!m.sets) return base;
+  const reps_min = num(m.reps_min, 1, 8);
+  return { ...base, sets: num(m.sets, 1, 3), reps_min, reps_max: Math.max(reps_min, num(m.reps_max, 1, 12)), unit: m.unit === "sec" ? "sec" : "reps", focus: (m.focus ?? "").trim() };
+};
+const NEW_STRENGTH = { sets: 3, reps_min: 8, reps_max: 12, unit: "reps" as const, rest: 90 };
 const slug = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 const input = "w-full rounded-xl border border-line bg-background px-3 py-2 text-sm outline-none focus:border-forest";
 
@@ -119,7 +132,7 @@ export default function ExercisesPage() {
       name: form.name.trim(), category: form.category, muscle: form.muscle || null, level: form.level,
       duration_min: Number(form.duration_min), kcal: Number(form.kcal), description: form.description.trim(),
       image: form.image.trim() || null, active: form.active, sort: Number(form.sort),
-      moves: form.moves.map((m) => ({ move_id: m.move_id, seconds: Math.max(1, Number(m.seconds) || 1), rest: Math.max(0, Number(m.rest) || 0) })),
+      moves: form.moves.map(cleanMove),
     };
     const res = editing
       ? await supabase.from("exercises").update(payload).eq("id", editing)
@@ -173,8 +186,27 @@ export default function ExercisesPage() {
                 <div key={i} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-background p-2">
                   <span className="w-6 text-center text-xs text-muted">{i + 1}</span>
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{moveName(m.move_id)}</span>
-                  <label className="flex items-center gap-1 text-xs text-muted">sec
-                    <input className={`${input} w-20`} type="number" min={1} max={600} value={m.seconds} onChange={(e) => setMove(i, { seconds: Number(e.target.value) })} /></label>
+                  <select aria-label="Type" className={`${input} w-auto`} value={m.sets ? "sets" : "time"}
+                    onChange={(e) => setMove(i, e.target.value === "sets" ? NEW_STRENGTH : { sets: undefined, rest: 15 })}>
+                    <option value="sets">Sets × reps</option><option value="time">Timed</option>
+                  </select>
+                  {m.sets ? (
+                    <>
+                      <label className="flex items-center gap-1 text-xs text-muted">sets
+                        <input className={`${input} w-16`} type="number" min={1} max={10} value={m.sets} onChange={(e) => setMove(i, { sets: Number(e.target.value) || 1 })} /></label>
+                      <label className="flex items-center gap-1 text-xs text-muted">from
+                        <input className={`${input} w-16`} type="number" min={1} max={300} value={m.reps_min ?? 8} onChange={(e) => setMove(i, { reps_min: Number(e.target.value) })} /></label>
+                      <label className="flex items-center gap-1 text-xs text-muted">to
+                        <input className={`${input} w-16`} type="number" min={1} max={300} value={m.reps_max ?? 12} onChange={(e) => setMove(i, { reps_max: Number(e.target.value) })} /></label>
+                      <select aria-label="Unit" className={`${input} w-auto`} value={m.unit ?? "reps"} onChange={(e) => setMove(i, { unit: e.target.value as "reps" | "sec" })}>
+                        <option value="reps">reps</option><option value="sec">seconds</option>
+                      </select>
+                      <input aria-label="Target part" className={`${input} w-40`} maxLength={60} placeholder="Target, e.g. Front thigh" value={m.focus ?? ""} onChange={(e) => setMove(i, { focus: e.target.value })} />
+                    </>
+                  ) : (
+                    <label className="flex items-center gap-1 text-xs text-muted">sec
+                      <input className={`${input} w-20`} type="number" min={1} max={600} value={m.seconds} onChange={(e) => setMove(i, { seconds: Number(e.target.value) })} /></label>
+                  )}
                   <label className="flex items-center gap-1 text-xs text-muted">rest
                     <input className={`${input} w-20`} type="number" min={0} max={600} value={m.rest} onChange={(e) => setMove(i, { rest: Number(e.target.value) })} /></label>
                   <button type="button" disabled={i === 0} onClick={() => shift(i, -1)} aria-label="Move up" className="px-1.5 disabled:opacity-30">↑</button>
@@ -183,7 +215,7 @@ export default function ExercisesPage() {
                 </div>
               ))}
               {form.moves.length === 0 ? <p className="text-xs text-muted">No moves yet. Search below to add the first one.</p> : null}
-              <MovePicker moves={moves} onPick={(id) => set("moves", [...form.moves, { move_id: id, seconds: 45, rest: 15 }])} />
+              <MovePicker moves={moves} onPick={(id) => set("moves", [...form.moves, { move_id: id, seconds: 45, rest: 15, ...(form.category === "gym" ? NEW_STRENGTH : {}) }])} />
             </div>
 
             <div className="space-y-1 text-xs text-muted sm:col-span-2">

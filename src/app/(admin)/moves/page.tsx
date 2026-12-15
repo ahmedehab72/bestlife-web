@@ -49,6 +49,7 @@ export default function MovesPage() {
   const [reload, setReload] = useState(0);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("all");
+  const [noGif, setNoGif] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -109,8 +110,8 @@ export default function MovesPage() {
   };
 
   const t = q.trim().toLowerCase();
-  const shown = rows.filter((r) => (cat === "all" || r.category === cat) && (!t || r.name.toLowerCase().includes(t) || r.id.includes(t) || r.equipment.toLowerCase().includes(t)));
-  const paged = usePaged(shown, 10, `${q}|${cat}`);
+  const shown = rows.filter((r) => (cat === "all" || r.category === cat || r.muscle === cat) && (!noGif || !r.gif_url) && (!t || r.name.toLowerCase().includes(t) || r.id.includes(t) || r.equipment.toLowerCase().includes(t)));
+  const paged = usePaged(shown, 10, `${q}|${cat}|${noGif}`);
 
   return (
     <div className="space-y-6">
@@ -177,7 +178,9 @@ export default function MovesPage() {
         <div className="flex gap-2">
           <select value={cat} onChange={(e) => setCat(e.target.value)} className="rounded-full border border-line bg-surface px-4 py-2 text-sm outline-none focus:border-forest">
             <option value="all">All categories</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+            <optgroup label="Gym muscle">{MUSCLES.map((c) => <option key={c}>{c}</option>)}</optgroup>
           </select>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={noGif} onChange={(e) => setNoGif(e.target.checked)} /> Missing GIF</label>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className="w-60 rounded-full border border-line bg-surface px-4 py-2 text-sm outline-none focus:border-forest" />
         </div>
       </div>
