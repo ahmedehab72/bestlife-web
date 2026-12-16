@@ -29,10 +29,18 @@ export default function UserDetail() {
   const { id } = useParams<{ id: string }>();
   const [data, setData] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.rpc("admin_user_detail", { target: id }).then(({ data, error }) => (error ? setError(error.message) : setData(data as Detail)));
   }, [id]);
+
+  // The bucket is private, so the photo needs a short-lived link.
+  const avatarPath = data?.profile?.avatar_path;
+  useEffect(() => {
+    if (!avatarPath) return;
+    supabase.storage.from("avatars").createSignedUrl(String(avatarPath), 3600).then(({ data }) => setPhoto(data?.signedUrl ?? null));
+  }, [avatarPath]);
 
   if (error) return <p className="text-danger">{error}</p>;
   if (!data) return <p className="text-muted">Loading…</p>;
@@ -42,10 +50,16 @@ export default function UserDetail() {
   return (
     <div className="space-y-6">
       <Link href="/users" className="text-sm text-muted hover:underline">← Users</Link>
-      <div>
+      <div className="flex items-center gap-4">
+        {photo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={photo} alt="" className="h-16 w-16 rounded-full border border-line object-cover" />
+        ) : null}
+        <div>
         <h1 className="text-2xl font-bold">{String(p.name ?? "—")} {p.banned ? <span className="ml-2 rounded-full bg-danger/10 px-2 py-0.5 text-xs text-danger">banned</span> : null}</h1>
         <p className="text-sm text-muted">{String(p.email ?? "")} {p.phone ? `· ${p.phone}` : ""}</p>
         <p className="mt-1 text-xs text-muted">Viewing this page is recorded in the audit log.</p>
+        </div>
       </div>
 
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">

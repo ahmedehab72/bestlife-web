@@ -9,7 +9,7 @@ export default function Privacy() {
       <p className="text-muted">Last updated: draft. This is a starting template and must be reviewed by a legal professional before the app is released.</p>
 
       <H>What we collect</H>
-      <p><b>Account:</b> name, email, optional phone number, and your password (stored hashed by our authentication provider).</p>
+      <p><b>Account:</b> name, email, optional phone number, optional profile photo (visible to you and our support team), and your password (stored hashed by our authentication provider).</p>
       <p><b>Health and fitness details you enter:</b> sex, age, weight, height, activity level, goals, and what you log (drinks, meals, workouts, weight, schedule, settings).</p>
       <p><b>Assistant chats:</b> messages you send to the AI assistant and its replies.</p>
       <p><b>Support:</b> messages you send to support and our replies.</p>
