@@ -27,6 +27,16 @@ const BUNDLED_IMAGES = [
   "cat-cardio", "cat-yoga", "cat-gym", "cat-stretch", "fav-cycling", "fav-walking",
 ];
 
+const CATEGORY_IMAGE: Record<string, string> = { yoga: "cat-yoga", gym: "cat-gym", cardio: "cat-cardio", stretch: "cat-stretch", "full-body": "ex-jump-rope" };
+
+/** The photo the app shows: an uploaded URL, a bundled one (copied to public/app-images), or the category's. */
+function ExercisePhoto({ image, category, className }: { image: string | null; category: string; className: string }) {
+  const own = image?.trim() ?? "";
+  const src = /^https:\/\//.test(own) ? own : `/app-images/${BUNDLED_IMAGES.includes(own) ? own : CATEGORY_IMAGE[category]}.png`;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt="" loading="lazy" className={`rounded-lg border border-line bg-background object-cover ${className}`} />;
+}
+
 const EMPTY = {
   id: "", name: "", category: "cardio", muscle: "", level: "beginner", duration_min: 10, kcal: 100, description: "", image: "",
   active: true, sort: 0, moves: [] as PlanMove[],
@@ -226,6 +236,7 @@ export default function ExercisesPage() {
                 </select>
                 <input className={input} placeholder="https://… or key" value={form.image} onChange={(e) => set("image", e.target.value)} />
               </div>
+              <ExercisePhoto image={form.image} category={form.category} className="h-32 w-32" />
               <ImageUpload folder="exercises" onUploaded={(url) => set("image", url)} />
             </div>
             <textarea className={`${input} sm:col-span-2`} rows={2} maxLength={500} placeholder="Description" value={form.description} onChange={(e) => set("description", e.target.value)} />
@@ -246,11 +257,12 @@ export default function ExercisesPage() {
       <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-line text-muted">
-            <tr>{["Name", "Category", "Level", "Moves", "Min", "kcal", "Status", ""].map((h) => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}</tr>
+            <tr>{["Photo", "Name", "Category", "Level", "Moves", "Min", "kcal", "Status", ""].map((h) => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}</tr>
           </thead>
           <tbody>
             {paged.items.map((e) => (
               <tr key={e.id} className="border-b border-line last:border-0">
+                <td className="px-4 py-3"><ExercisePhoto image={e.image} category={e.category} className="h-12 w-12" /></td>
                 <td className="px-4 py-3 font-medium">{e.name}<div className="font-mono text-xs font-normal text-muted">{e.id}</div></td>
                 <td className="px-4 py-3">{e.category}{e.muscle ? ` · ${e.muscle}` : ""}</td>
                 <td className="px-4 py-3 capitalize">{e.level}</td>
@@ -265,8 +277,8 @@ export default function ExercisesPage() {
                 </td>
               </tr>
             ))}
-            {loading ? <tr><td colSpan={8} className="px-4 py-10 text-center text-muted">Loading…</td></tr>
-              : shown.length === 0 ? <tr><td colSpan={8} className="px-4 py-10 text-center text-muted">No exercises found.</td></tr> : null}
+            {loading ? <tr><td colSpan={9} className="px-4 py-10 text-center text-muted">Loading…</td></tr>
+              : shown.length === 0 ? <tr><td colSpan={9} className="px-4 py-10 text-center text-muted">No exercises found.</td></tr> : null}
           </tbody>
         </table>
       </div>
